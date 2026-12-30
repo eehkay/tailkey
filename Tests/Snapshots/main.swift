@@ -8,13 +8,13 @@ func view(_ peers: [Peer], _ key: KeyState, _ shortcut: String? = nil, open: Set
     MachinesView(peers: peers, open: open, message: message, loading: false, key: key, shortcut: shortcut, compact: compact, atLogin: true, host: host, manageHost: { _ in },
                  connect: { _ in }, refresh: {}, toggle: {}, setAtLogin: { _ in }, openWindow: {}).background(Color(nsColor: .windowBackgroundColor))
 }
-let bar = MainActor.assumeIsolated { TitleBarCapture(capture: Capture()) }
+let bar = MainActor.assumeIsolated { TitleBarCapture(capture: Capture(), viewer: Viewer(URL(string: "about:blank")!, name: "", capture: Capture())) }
 let sharing = HostStatus(running: true, url: URL(string: "https://this-mac.example.ts.net:7443"), viewers: 1, update: "2.6.0")
 let blocked = HostStatus(running: true, needsScreenRecording: true, needsAccessibility: true)
 let empty = "No machines are sharing. Open TailRemote on the one you want to reach."
 let sheet = HStack(alignment: .top, spacing: 16) {
     VStack(spacing: 16) { view([tower], .waiting, host: blocked); view([tower, mini], .waiting, open: [tower.url]); view([], .needsAccess, message: empty, host: HostStatus(installed: false)) }
-    VStack(spacing: 16) { view([tower, mini], .live("studio-linux"), open: [tower.url], host: sharing); view([tower], .live("studio-linux"), "⌘1", open: [tower.url]); ReleaseNote() }
+    VStack(spacing: 16) { view([tower, mini], .live("studio-linux"), open: [tower.url], host: sharing); view([tower], .live("studio-linux"), "⌘1", open: [tower.url]); ReleaseNote(swapsCommand: true); SwapNote() }
     VStack(spacing: 16) { view([tower, mini], .off, compact: true); view([tower], .live("studio-linux"), "⇧⌘Space", open: [tower.url], compact: true); view([], .needsAccess, message: empty, compact: true, host: blocked)
         bar }
 }.padding(16)

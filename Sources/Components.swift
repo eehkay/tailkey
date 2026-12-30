@@ -101,9 +101,11 @@ struct SignalBars: View {
 /// Capture switch in a remote window's title bar.
 struct TitleBarCapture: View {
     @ObservedObject var capture: Capture
+    @ObservedObject var viewer: Viewer
     var body: some View {
         let state = KeyState(capture)
         HStack(spacing: 7) {
+            if viewer.swapsCommand { SwapNote().padding(.trailing, 8) }
             Circle().fill(state.badge.1).frame(width: 7, height: 7)
             Toggle("Capture Input", isOn: Binding(get: { state.isOn }, set: { _ in capture.toggle() }))
                 .toggleStyle(.switch).controlSize(.mini).tint(.blue).font(.system(size: 12, weight: .medium))
@@ -113,10 +115,23 @@ struct TitleBarCapture: View {
     }
 }
 
+/// TailRemote's swap makes ⌘ shortcuts look broken on the remote machine, so say when it's on.
+struct SwapNote: View {
+    var body: some View {
+        Label("Swap Ctrl / Cmd is on, so ⌘ is sent as Ctrl", systemImage: "arrow.left.arrow.right")
+            .font(.system(size: 12, weight: .medium)).foregroundStyle(.orange)
+            .help("To turn it off, click Stream in TailRemote's toolbar and open Advanced & diagnostics.")
+    }
+}
+
 /// Shown over a full-screen session, where the title bar is hidden.
 struct ReleaseNote: View {
+    var swapsCommand = false
     var body: some View {
-        Text("⌃⌥⌘Esc to release").font(.system(size: 14, weight: .medium))
+        VStack(spacing: 5) {
+            Text("⌃⌥⌘Esc to release").font(.system(size: 14, weight: .medium))
+            if swapsCommand { SwapNote() }
+        }
             .padding(.horizontal, 16).padding(.vertical, 9)
             .background(.regularMaterial, in: Capsule())
     }

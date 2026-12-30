@@ -31,7 +31,10 @@ final class Capture: ObservableObject {
     init() {
         // Notices permission changes and anything the focus callbacks miss.
         let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.refresh() }
+            MainActor.assumeIsolated {
+                self?.refresh()
+                Viewer.endHidden()
+            }
         }
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer

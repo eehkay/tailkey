@@ -44,7 +44,7 @@ Without an Apple signing certificate, macOS treats each build as a new app, so y
 
 Press **⌃⌥⌘Esc** at any time to get your keyboard back. Capture then stays off until you turn it on again or reopen the app.
 
-Capture only applies while the remote screen is focused. Switching to another app returns your shortcuts to the Mac.
+Capture only applies while the remote window is in front, and it pauses while you type in one of TailRemote's own text boxes. Switching to another app returns your shortcuts to the Mac.
 
 ## Share this Mac
 
@@ -88,6 +88,7 @@ Keys are delivered inside the page on purpose. An earlier version passed them to
 
 ## If shortcuts stop working
 
+- **⌘ acts like Ctrl on the remote machine:** TailRemote's **Swap Ctrl / Cmd** is on. Tailkey says so in the window's title bar. To turn it off, click **Stream** in TailRemote's toolbar and open **Advanced & diagnostics**.
 - **After a rebuild or macOS update:** turn Tailkey off and on in System Settings → Privacy & Security → Accessibility.
 - **After a TailRemote update:** the app relies on the page having an element with the id `stage` that accepts keyboard events. If that changed, update the script in `Viewer.swift`.
 

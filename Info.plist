@@ -5,8 +5,8 @@
 <key>CFBundleExecutable</key><string>Tailkey</string>
 <key>CFBundleName</key><string>Tailkey</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.7</string>
-<key>CFBundleVersion</key><string>7</string>
+<key>CFBundleShortVersionString</key><string>0.8</string>
+<key>CFBundleVersion</key><string>8</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSLocalNetworkUsageDescription</key><string>Connects to your TailRemote machines.</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>

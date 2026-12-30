@@ -4,7 +4,7 @@ import WebKit
 
 /// A standalone window showing one machine's own TailRemote page.
 @MainActor
-final class Viewer: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
+final class Viewer: NSObject, ObservableObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
     private static var open: [URL: Viewer] = [:]
 
     /// The viewer that should receive captured keys, if any.
@@ -43,18 +43,28 @@ final class Viewer: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
     private let url: URL
     private weak var capture: Capture?
     private(set) var stageFocused = false
+    /// TailRemote's own "Swap Ctrl / Cmd" setting for this machine.
+    @Published private(set) var swapsCommand = false
+    private var titleBar: NSView?
+    private var hiddenSince: Date?
     private var titleWatch: NSKeyValueObservation?
 
-    // Capture only applies to the remote screen, not to text boxes in TailRemote's own panels.
+    // Capture pauses only for TailRemote's own text boxes. Clicking its toolbar buttons doesn't count.
     private static let script = """
     (() => {
       const stage = () => document.getElementById('stage');
       const ready = () => {
         const a = document.activeElement, s = stage();
-        return Boolean(s) && (!a || a === document.body || a === s || s.contains(a));
+        return Boolean(s) && (!a || s.contains(a) || !(a.isContentEditable || a.matches('input, textarea, select')));
       };
-      let last = null;
-      const report = () => { const r = ready(); if (r !== last) { last = r; webkit.messageHandlers.stage.postMessage(r); } };
+      // The page only offers this setting for hosts where it applies.
+      const swaps = () => { try { return localStorage.getItem('tailremote.swapCtrlCmd') === '1'; } catch { return false; } };
+      let last = '';
+      const report = () => {
+        const state = { ready: ready(), swaps: swaps() }, text = JSON.stringify(state);
+        if (text !== last) { last = text; webkit.messageHandlers.stage.postMessage(state); }
+      };
+      setInterval(report, 1000);
       addEventListener('focusin', report, true);
       addEventListener('focusout', () => setTimeout(report), true);
       report();
@@ -92,9 +102,10 @@ final class Viewer: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
         window.center()
         let accessory = NSTitlebarAccessoryViewController()
         accessory.layoutAttribute = .trailing
-        let toggle = NSHostingView(rootView: TitleBarCapture(capture: capture))
+        let toggle = NSHostingView(rootView: TitleBarCapture(capture: capture, viewer: self))
         toggle.frame.size = toggle.fittingSize
         accessory.view = toggle
+        titleBar = toggle
         window.addTitlebarAccessoryViewController(accessory)
         titleWatch = web.observe(\.title) { [weak self] web, _ in
             MainActor.assumeIsolated { if let t = web.title, !t.isEmpty { self?.window.title = t } }
@@ -114,7 +125,7 @@ final class Viewer: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
     func captureStarted() {
         let fullScreen = web.fullscreenState != .notInFullscreen || web.window?.styleMask.contains(.fullScreen) == true
         guard fullScreen, note == nil else { return }
-        let view = NSHostingView(rootView: ReleaseNote())
+        let view = NSHostingView(rootView: ReleaseNote(swapsCommand: swapsCommand))
         view.translatesAutoresizingMaskIntoConstraints = false
         web.addSubview(view)
         NSLayoutConstraint.activate([view.centerXAnchor.constraint(equalTo: web.centerXAnchor),
@@ -127,7 +138,18 @@ final class Viewer: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-        stageFocused = message.body as? Bool ?? false
+        let state = message.body as? [String: Bool] ?? [:]
+        stageFocused = state["ready"] ?? false
+        let swaps = state["swaps"] ?? false
+        if swaps != swapsCommand {
+            swapsCommand = swaps
+            DispatchQueue.main.async { [weak self] in
+                guard let self, let capture = self.capture else { return }
+                // The visible view may not have redrawn yet, so measure a fresh one.
+                let fresh = NSHostingView(rootView: TitleBarCapture(capture: capture, viewer: self))
+                self.titleBar?.setFrameSize(fresh.fittingSize)
+            }
+        }
         capture?.refresh()
     }
 
@@ -137,7 +159,25 @@ final class Viewer: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelega
     }
     func windowDidResignKey(_ notification: Notification) { capture?.refresh() }
 
-    func windowWillClose(_ notification: Notification) {
+    func windowWillClose(_ notification: Notification) { end() }
+
+    /// Ends sessions whose window has been gone for a while, so none keeps running unseen.
+    static func endHidden(after grace: TimeInterval = 5) {
+        for viewer in Array(open.values) {
+            if viewer.isPresent { viewer.hiddenSince = nil; continue }
+            let since = viewer.hiddenSince ?? Date()
+            viewer.hiddenSince = since
+            if Date().timeIntervalSince(since) >= grace { viewer.end() }
+        }
+    }
+
+    /// Minimized, hidden with ⌘H, or in TailRemote's full screen all still count as open.
+    private var isPresent: Bool {
+        window.isVisible || window.isMiniaturized || NSApp.isHidden
+            || web.fullscreenState != .notInFullscreen || web.window?.isVisible == true
+    }
+
+    private func end() {
         stageFocused = false
         capture?.refresh()
         web.configuration.userContentController.removeAllScriptMessageHandlers()
